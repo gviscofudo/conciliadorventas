@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Conciliador de ventas | Fudo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;600;700;800;900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  /* Fudo Playbook 2026 */
+  --brand:#FF5023; --brand-600:#E84920; --brand-700:#D03F00; --brand-50:#FFEEE9; --brand-100:#FFC9BB;
+  --blue:#3937FF; --blue-700:#2422B3; --blue-800:#1A1880; --blue-50:#EEEEFF;
+  --bg:#FFFBEB; --bg-3:#F5F0D0; --paper:#FFFFFF; --ink:#1F1F1F; --ink-2:#3B3B3B; --muted:#6A6A6A;
+  --line:#E2E2E2; --line-2:#C6C6C6;
+  --ok:#3D741C; --ok-soft:#F1FBEB; --warn:#4A3D00; --warn-soft:#FFEFCC; --alert:#7D000B; --alert-soft:#FFECEC;
+  --minus:#D7001B; --info:#113461; --info-soft:#ECF1FD;
+  --trama:rgba(255,80,35,.20);
+  --shadow-m:0 2px 5px -2px rgba(10,10,10,.05),0 4px 10px -2px rgba(10,10,10,.10);
+  --font:'Barlow',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  --mono:'IBM Plex Mono',ui-monospace,'SF Mono',Menlo,monospace;
+  color-scheme:light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#232323; --bg-3:#2E2E2E; --paper:#2E2E2E; --ink:#FFFFFF; --ink-2:#E2E2E2; --muted:#ABABAB;
+    --line:#3A3A3A; --line-2:#474747; --brand-50:#3A2018; --blue-50:#1E1E4A; --blue-800:#BFBEFF;
+    --ok:#9FE176; --ok-soft:#1D2A14; --warn:#FFE086; --warn-soft:#2E2708; --alert:#FFB3B5; --alert-soft:#3A1518;
+    --minus:#FF888B; --info:#B1C6F8; --info-soft:#14223A; --trama:rgba(255,255,255,.10); color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#232323; --bg-3:#2E2E2E; --paper:#2E2E2E; --ink:#FFFFFF; --ink-2:#E2E2E2; --muted:#ABABAB;
+  --line:#3A3A3A; --line-2:#474747; --brand-50:#3A2018; --blue-50:#1E1E4A; --blue-800:#BFBEFF;
+  --ok:#9FE176; --ok-soft:#1D2A14; --warn:#FFE086; --warn-soft:#2E2708; --alert:#FFB3B5; --alert-soft:#3A1518;
+  --minus:#FF888B; --info:#B1C6F8; --info-soft:#14223A; --trama:rgba(255,255,255,.10); color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.5}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+
+/* Encabezado con la trama de la grilla de mesas */
+.hero{background-color:var(--bg);background-image:linear-gradient(var(--trama) .75px,transparent .75px),linear-gradient(90deg,var(--trama) .75px,transparent .75px);background-size:50px 50px;border-bottom:1px solid var(--line)}
+.hero-in{max-width:1180px;margin:0 auto;padding:28px 20px 0}
+.logo{display:block;width:84px;height:auto;color:var(--brand);margin-bottom:28px}
+.logo path{fill:currentColor}
+h1{font-size:clamp(2.4rem,5.5vw,3.75rem);line-height:1;margin:0 0 12px;font-weight:900;letter-spacing:-.01em}
+h2{font-size:1.5rem;line-height:1.15;margin:0 0 4px;font-weight:800}
+h3{font-size:1rem;margin:0;font-weight:700}
+p{margin:0 0 12px;max-width:68ch}
+.lead{color:var(--ink-2);font-size:1.125rem}
+main{max-width:1180px;margin:0 auto;padding:8px 20px 64px}
+
+/* Pestañas */
+.tabs{display:flex;gap:4px;margin-top:28px;overflow-x:auto}
+.tabs button{border:0;background:transparent;padding:12px 18px;font-weight:600;font-size:1.05rem;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--brand)}
+
+/* Carga */
+.drop{margin-top:24px;border:1.5px dashed var(--line-2);border-radius:16px;background:var(--paper);padding:36px 24px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;cursor:pointer;transition:border-color 180ms cubic-bezier(.2,.8,.2,1),background 180ms cubic-bezier(.2,.8,.2,1)}
+.drop:hover{border-color:var(--brand)}
+.drop.over{border-color:var(--brand);background:var(--brand-50)}
+.drop strong{font-size:1.25rem;font-weight:700}
+.drop small{color:var(--muted);font-size:.95rem}
+.drop.done{border-style:solid;border-color:var(--brand)}
+.drop .fn{font-weight:600;color:var(--ink);word-break:break-all}
+.drops{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:24px}
+@media (max-width:700px){.drops{grid-template-columns:1fr}}
+.drops .drop{margin-top:0}
+.btn{border:1px solid var(--brand);background:var(--brand);color:#fff;border-radius:8px;padding:10px 18px;font-weight:700;font-size:1.06rem;cursor:pointer;transition:background 180ms cubic-bezier(.2,.8,.2,1)}
+.btn:hover{background:var(--brand-600);border-color:var(--brand-600)}
+.btn:active{background:var(--brand-700);transform:scale(.98)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line-2)}
+.btn.ghost:hover{background:var(--bg-3)}
+.err{margin-top:16px;padding:14px 16px;border-radius:8px;background:var(--alert-soft);color:var(--alert);font-weight:600}
+.hidden{display:none!important}
+
+/* Resultado */
+.filebar{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin:32px 0 24px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.filebar h2{word-break:break-all}
+.filebar .meta,.meta{color:var(--muted)}
+.grid{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+
+/* Ticket */
+.ticket{background:var(--paper);padding:24px 24px 34px;position:relative;margin-bottom:24px;border-top:4px solid var(--brand);
+  -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%;
+          mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%}
+.ticket h2{font-size:1.35rem}
+.ticket h3{margin-top:2px;margin-bottom:4px}
+.ticket .sub,.sub{color:var(--muted);font-size:.95rem;margin-bottom:16px}
+.ln{display:grid;grid-template-columns:1fr auto;gap:12px;padding:5px 0;align-items:baseline}
+.ln .l{min-width:0}
+.ln .v{text-align:right;white-space:nowrap;font-family:var(--mono);font-size:.92rem;font-variant-numeric:tabular-nums}
+.ln.minus .v{color:var(--minus)}
+.ln.plus .v{color:var(--ok)}
+.ln.ind{padding-left:16px;font-size:.95rem;color:var(--muted)}
+.ln.ind .v{color:var(--muted)}
+.ln.tot{border-top:1.5px dashed var(--line-2);margin-top:6px;padding-top:10px;font-weight:700;font-size:1.08rem}
+.ln.tot .v{color:var(--ink);font-weight:600;font-size:1rem}
+.ln.chk{font-size:.92rem;color:var(--muted)}
+.ln.chk .v{font-family:var(--font)}
+.ok{color:var(--ok);font-weight:700}
+.bad{color:var(--minus);font-weight:700}
+.sep{height:16px}
+
+/* Hallazgos */
+.find{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-bottom:12px}
+.find header{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+.find h3{font-size:1.06rem}
+.find .amt{font-family:var(--mono);font-weight:600;white-space:nowrap;font-size:.95rem}
+.tag{display:inline-block;font-size:.8rem;font-weight:600;padding:2px 10px;border-radius:999px;margin-right:8px;vertical-align:2px}
+.tag.alert{background:var(--alert-soft);color:var(--alert)} .tag.warn{background:var(--warn-soft);color:var(--warn)} .tag.info{background:var(--info-soft);color:var(--info)} .tag.ok{background:var(--ok-soft);color:var(--ok)}
+.find p{margin:8px 0 0;color:var(--ink-2);font-size:.97rem}
+.find details{margin-top:10px}
+.find summary{cursor:pointer;color:var(--blue);font-weight:600;font-size:.95rem}
+.find summary:hover{color:var(--blue-700);text-decoration:underline}
+.tbl{overflow-x:auto;margin-top:8px}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:600}
+td.n,th.n{text-align:right}
+td.n{font-family:var(--mono);font-size:.85rem}
+
+/* Paneles */
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:22px;margin-bottom:24px}
+.panel .lead{font-size:1rem}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:10px}
+.row label{display:flex;flex-direction:column;gap:4px;font-size:.92rem;font-weight:600;color:var(--ink-2);flex:1 1 200px}
+.row input,select{border:1px solid var(--line-2);background:var(--paper);border-radius:8px;padding:9px 12px;font-size:1rem}
+.row input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-100)}
+.combo{border-top:1px solid var(--line);padding:14px 0}
+.combo:first-child{border-top:0}
+.combo h3{margin-bottom:6px}
+.combo .res{font-size:.92rem;color:var(--muted)}
+textarea{width:100%;min-height:210px;border:1px solid var(--line-2);border-radius:8px;background:var(--paper);padding:12px;font-size:1rem;line-height:1.5;resize:vertical}
+.foot{margin-top:40px;color:var(--muted);font-size:.9rem}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="hero-in">
+  <svg class="logo" role="img" aria-label="Fudo" xmlns="http://www.w3.org/2000/svg" width="224" height="57" viewBox="0 0 224 57">
+  <path d="M 206.969 2.551 C 196.025 -2.209 183.6 -0.198 175.314 7.666 C 171.607 11.184 168.473 15.68 165.448 21.812 C 162.909 16.471 159.963 11.51 155.408 7.48 C 147.234 0.249 135.21 0.249 124.599 0.249 L 103.189 0.249 C 97.96 0.249 93.709 4.533 93.709 9.797 L 93.709 31.306 C 93.709 44.544 86.988 51.535 74.272 51.535 C 61.745 51.535 55.126 44.667 55.126 31.667 L 55.126 9.794 C 55.126 4.527 50.872 0.246 45.646 0.246 L 9.48 0.246 C 4.254 0.246 0 4.527 0 9.794 L 0 19.183 C 0 22.399 0.881 25.412 2.417 27.987 C 0.884 30.55 0 33.543 0 36.745 L 0 53.724 C 0 55.224 1.214 56.45 2.71 56.45 C 4.205 56.45 5.419 55.224 5.419 53.724 L 5.419 36.745 C 5.419 35.233 5.709 33.784 6.238 32.461 L 6.247 32.458 C 6.938 30.731 8.029 29.213 9.408 28.019 C 9.406 28.013 9.403 28.013 9.403 28.013 C 11.407 26.271 14.015 25.22 16.861 25.22 L 28.606 25.22 C 30.164 25.22 31.433 26.495 31.433 28.064 C 31.433 29.634 30.164 30.908 28.606 30.908 L 17.054 30.908 C 15.425 30.908 13.875 30.565 12.468 29.952 C 10.901 30.986 9.707 32.552 9.153 34.391 C 11.518 35.646 14.202 36.367 17.054 36.367 L 28.606 36.367 C 33.15 36.367 36.846 32.641 36.846 28.064 C 36.846 23.488 33.15 19.764 28.606 19.764 L 16.861 19.764 C 12.846 19.764 9.153 21.185 6.255 23.553 C 5.718 22.202 5.422 20.732 5.422 19.191 L 5.422 9.803 C 5.422 7.546 7.242 5.71 9.482 5.71 L 45.646 5.71 C 47.887 5.71 49.706 7.546 49.706 9.803 L 49.706 31.676 C 49.706 47.769 58.66 57 74.272 57 C 90.064 57 99.126 47.637 99.126 31.312 L 99.126 9.803 C 99.126 7.546 100.951 5.71 103.191 5.71 L 113.606 5.71 C 113.615 5.71 113.624 5.707 113.624 5.707 L 124.601 5.707 C 134.724 5.707 145.195 5.707 151.837 11.584 C 156.506 15.712 159.275 21.239 162.053 27.4 L 166.042 35.938 C 168.886 41.48 171.851 46.048 175.317 49.333 C 180.617 54.365 187.609 57 194.828 57 C 198.894 57 203.031 56.167 206.972 54.448 C 217.475 49.88 224 39.75 224 28.666 L 224 27.93 C 223.997 16.843 217.472 7.119 206.969 2.551 Z M 218.584 28.663 C 218.584 37.67 213.44 45.693 204.825 49.436 C 195.869 53.334 185.741 51.733 179.031 45.36 C 175.789 42.284 173.003 37.848 170.259 32.263 C 169.622 30.974 169.005 29.628 168.402 28.293 C 169.005 26.959 169.625 25.618 170.259 24.327 C 173.003 18.745 175.786 14.712 179.031 11.639 C 185.741 5.266 195.869 3.665 204.825 7.563 C 213.44 11.307 218.584 18.922 218.584 27.927 L 218.584 28.663 Z M 162.332 36.098 L 160.507 32.498 C 158.184 37.378 155.625 41.838 151.82 45.249 C 145.406 50.994 136.927 50.994 127.109 50.994 L 121.317 50.994 C 119.739 50.994 118.457 49.699 118.457 48.113 L 118.457 13.87 C 118.457 12.364 117.246 11.141 115.75 11.141 C 114.255 11.141 113.043 12.364 113.043 13.87 L 113.043 48.11 C 113.043 52.707 116.757 56.447 121.317 56.447 L 127.109 56.447 C 137.575 56.447 147.467 56.447 155.423 49.321 C 158.877 46.228 161.408 42.476 163.546 38.507 C 163.151 37.759 162.758 36.992 162.369 36.195 C 162.357 36.17 162.343 36.127 162.332 36.098 Z" fill-rule="nonzero"></path>
+</svg>
+  <h1>Conciliador de ventas</h1>
+  <p class="lead">Encontrá de dónde sale cada diferencia entre lo vendido, lo cobrado y lo facturado.</p>
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tb-ventas" aria-selected="true" aria-controls="tab-ventas">Ventas vs ingresos</button>
+    <button role="tab" id="tb-arca" aria-selected="false" aria-controls="tab-arca">Fudo vs ARCA</button>
+  </nav>
+</div></header>
+<main>
+  <div id="tab-ventas" role="tabpanel">
+  <p class="lead" style="margin-top:24px">Subí la exportación del reporte de ventas de un cliente (el Excel con las pestañas Ventas, Pagos, Descuentos, Propinas, Más Info y Ventas Fiscales). Cada diferencia se explica con su detalle por venta.</p>
+
+  <label class="drop" id="drop" tabindex="0">
+    <strong>Arrastrá el archivo acá o elegilo</strong>
+    <small>.xls o .xlsx exportado desde Fudo. Se procesa en tu navegador: los datos no se envían a ningún lado.</small>
+    <span class="btn">Elegir archivo</span>
+    <input type="file" id="file" accept=".xls,.xlsx" class="hidden">
+  </label>
+  <div id="error" class="err hidden" role="alert"></div>
+
+  <section id="out" class="hidden">
+    <div class="filebar">
+      <div><h2 id="fname"></h2><div class="meta" id="fmeta"></div></div>
+      <button class="btn ghost" id="reset">Cargar otro archivo</button>
+    </div>
+
+    <div class="grid">
+      <div>
+        <div class="ticket" id="t1"></div>
+        <div class="ticket" id="t2"></div>
+        <div class="ticket" id="t3"></div>
+      </div>
+      <div>
+        <div class="panel">
+          <h2>¿Contra qué número compara el cliente?</h2>
+          <p class="lead">Ingresá el monto que el cliente ve como ingreso (liquidación de tarjetas, Libro IVA, caja, banco). Buscamos qué combinación de conceptos explica la diferencia.</p>
+          <div class="row">
+            <label>Monto que ve el cliente<input id="cmpVal" inputmode="decimal" placeholder="Ej: 323.352.750"></label>
+            <button class="btn" id="cmpBtn">Explicar diferencia</button>
+          </div>
+          <div id="cmpOut" style="margin-top:14px"></div>
+        </div>
+
+        <h2 style="margin-bottom:12px">Hallazgos</h2>
+        <div id="finds"></div>
+
+        <div class="panel" style="margin-top:24px">
+          <h2>Explicación para el cliente</h2>
+          <p class="lead">Texto listo para enviar. Revisalo y ajustalo antes de mandarlo.</p>
+          <textarea id="clientTxt"></textarea>
+          <div class="row"><button class="btn" id="copyBtn">Copiar texto</button><span id="copyMsg" class="ok"></span></div>
+        </div>
+      </div>
+    </div>
+    <p class="foot">Las reglas se calculan sobre las pestañas del archivo. Si un cliente exporta solo algunas pestañas, los controles que dependen de las faltantes no se muestran.</p>
+  </section>
+  </div>
+
+  <div id="tab-arca" role="tabpanel" class="hidden">
+    <p class="lead" style="margin-top:24px">Compará los comprobantes que emitió Fudo contra lo que figura en ARCA. Necesitás la exportación del reporte de ventas de Fudo (con la pestaña Ventas Fiscales) y el archivo de Mis Comprobantes Emitidos de ARCA en Excel o CSV.</p>
+    <div class="drops">
+      <label class="drop" id="dropF" tabindex="0">
+        <strong>Reporte de ventas de Fudo</strong>
+        <small id="fInfo">.xls o .xlsx con la pestaña Ventas Fiscales</small>
+        <span class="btn">Elegir archivo</span>
+        <input type="file" id="fileF" accept=".xls,.xlsx" class="hidden">
+      </label>
+      <label class="drop" id="dropA" tabindex="0">
+        <strong>Comprobantes de ARCA</strong>
+        <small id="aInfo">Mis Comprobantes Emitidos, .xlsx o .csv</small>
+        <span class="btn">Elegir archivo</span>
+        <input type="file" id="fileA" accept=".xls,.xlsx,.csv,.txt" class="hidden">
+      </label>
+    </div>
+    <div id="errA" class="err hidden" role="alert"></div>
+
+    <section id="outA" class="hidden">
+      <div class="filebar">
+        <div><h2>Fudo vs ARCA</h2><div class="meta" id="aMeta"></div></div>
+        <label class="meta" id="pvWrap">Punto de venta de ARCA <select id="pvSel"></select></label>
+      </div>
+      <div class="grid">
+        <div><div class="ticket" id="ta1"></div></div>
+        <div>
+          <h2 style="margin-bottom:12px">Hallazgos</h2>
+          <div id="findsA"></div>
+          <div class="panel" style="margin-top:24px">
+            <h2>Explicación para el cliente</h2>
+            <p class="lead">Texto listo para enviar. Revisalo y ajustalo antes de mandarlo.</p>
+            <textarea id="clientTxtA"></textarea>
+            <div class="row"><button class="btn" id="copyBtnA">Copiar texto</button><span id="copyMsgA" class="ok"></span></div>
+          </div>
+        </div>
+      </div>
+      <p class="foot">Fudo no informa el punto de venta, así que el cruce se hace por tipo, letra y número dentro del punto de venta elegido. Los importes de ARCA en moneda extranjera se convierten con el tipo de cambio del comprobante.</p>
+    </section>
+  </div>
+</main>
+
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const TOL=1;
+
+/* ---------- utilidades ---------- */
+const norm=s=>String(s==null?"":s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
+function num(v){
+  if(v==null||v==="")return 0;
+  if(typeof v==="number")return isFinite(v)?v:0;
+  let s=String(v).replace(/[$\s]/g,"");
+  if(s.includes(",")&&s.includes("."))s=s.replace(/\./g,"").replace(",",".");
+  else if(s.includes(","))s=s.replace(",",".");
+  const n=parseFloat(s);return isFinite(n)?n:0;
+}
+function dt(v){
+  if(v==null||v==="")return null;
+  if(v instanceof Date)return isNaN(v)?null:v;
+  if(typeof v==="number"){return new Date(Math.round((v-25569)*864e5)+new Date().getTimezoneOffset()*6e4);}
+  const s=String(v).trim();
+  let m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if(m)return new Date(+m[3],+m[2]-1,+m[1],+(m[4]||0),+(m[5]||0),+(m[6]||0));
+  m=s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+  if(m)return new Date(+m[1],+m[2]-1,+m[3],+(m[4]||0),+(m[5]||0),+(m[6]||0));
+  const d=new Date(s);return isNaN(d)?null:d;
+}
+const yes=v=>norm(v)==="si";
+const fmt=new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",maximumFractionDigits:0});
+const fmt2=new Intl.NumberFormat("es-AR",{style:"currency",currency:"ARS",minimumFractionDigits:2,maximumFractionDigits:2});
+const $$=v=>{const r=Math.round(v*100)/100;return (Math.abs(r-Math.round(r))>.004?fmt2:fmt).format(r).replace(/\u00a0/g," ");};
+const nInt=v=>new Intl.NumberFormat("es-AR").format(v);
+const fd=d=>d?d.toLocaleDateString("es-AR",{day:"2-digit",month:"2-digit",year:"numeric"}):"";
+const fdt=d=>d?fd(d)+" "+d.toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}):"";
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pl=(n,a,b)=>`${nInt(n)} ${n===1?a:b}`;
+const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0);
+function groupSum(a,k,f){const m=new Map();for(const x of a){const key=k(x);m.set(key,(m.get(key)||0)+f(x));}return m;}
+
+/* ---------- lectura de pestañas ---------- */
+function findSheet(wb,name){const n=norm(name);const k=wb.SheetNames.find(s=>norm(s)===n);return k?wb.Sheets[k]:null;}
+function table(ws,required){
+  if(!ws)return null;
+  const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
+  const req=required.map(norm);
+  const hi=rows.findIndex(r=>{const h=r.map(norm);return req.every(q=>h.includes(q));});
+  if(hi<0)return null;
+  const head=rows[hi].map(norm);
+  const data=[];
+  for(const r of rows.slice(hi+1)){const o={};head.forEach((h,i)=>{if(h&&!(h in o))o[h]=r[i];});data.push(o);}
+  return {pre:rows.slice(0,hi),data};
+}
+const validId=v=>{const n=num(v);return n>0&&Number.isFinite(n)&&String(v).trim()!==""};
+
+function parseMasInfo(ws){
+  if(!ws)return null;
+  const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
+  const out={general:{},sections:{}};let sec=null;
+  for(const r of rows){
+    const k=r[0],v=r[1];
+    if(k==null||String(k).trim()===""){continue;}
+    if(v==null||String(v).trim()===""){sec=norm(k);out.sections[sec]=out.sections[sec]||[];continue;}
+    if(sec){out.sections[sec].push([String(k).trim(),num(v)]);}
+    else out.general[norm(k)]=num(v);
+  }
+  // si "Medios de Pago" vino antes de Total, ajusta
+  return out;
+}
+
+/* ---------- análisis ---------- */
+function analyze(wb){
+  const V=table(findSheet(wb,"Ventas"),["Id","Estado","Total"]);
+  if(!V)throw new Error("No encontramos la pestaña Ventas con las columnas Id, Estado y Total. Verificá que sea la exportación completa del reporte de ventas de Fudo.");
+  // período
+  let desde=null,hasta=null;
+  for(const r of V.pre){const k=norm(r[0]);if(k==="desde")desde=dt(r[1]);if(k==="hasta")hasta=dt(r[1]);}
+  const ventas=V.data.filter(r=>validId(r["id"])).map(r=>({
+    id:num(r["id"]),fecha:dt(r["fecha"]),cerrada:dt(r["cerrada"]),estado:norm(r["estado"]),estadoTxt:r["estado"]||"",
+    personas:num(r["personas"]),medio:r["medio de pago"]||"",total:num(r["total"]),fiscal:yes(r["fiscal"]),
+    mesa:r["mesa"],tipo:r["tipo de venta"]||"",mozo:r["camarero repartidor"]||""
+  }));
+  if(!ventas.length)throw new Error("La pestaña Ventas no tiene filas con Id. Revisá que el archivo no esté vacío.");
+  if(!desde){const f=ventas.map(v=>v.fecha).filter(Boolean).sort((a,b)=>a-b);desde=f[0];}
+  if(!hasta){const f=ventas.map(v=>v.fecha).filter(Boolean).sort((a,b)=>b-a);hasta=f[0]?new Date(f[0].getFullYear(),f[0].getMonth(),f[0].getDate()+1):null;}
+  const inPer=d=>d&&(!desde||d>=desde)&&(!hasta||d<hasta);
+
+  const cerr=ventas.filter(v=>v.estado==="cerrada");
+  const elim=ventas.filter(v=>v.estado.startsWith("eliminad"));
+  const otras=ventas.filter(v=>v.estado!=="cerrada"&&!v.estado.startsWith("eliminad"));
+  const byId=new Map(cerr.map(v=>[v.id,v]));
+  const totalVentas=sum(cerr,v=>v.total);
+
+  const A=table(findSheet(wb,"Adiciones"),["Id. Venta","Precio"]);
+  const AM=table(findSheet(wb,"Adiciones de Modificadores"),["Id. Venta","Precio"]);
+  const D=table(findSheet(wb,"Descuentos"),["Id. Venta","Valor"]);
+  const P=table(findSheet(wb,"Pagos"),["Id. Venta","Monto"]);
+  const E=table(findSheet(wb,"Costos de Envío"),["Id. Venta","Valor"]);
+  const T=table(findSheet(wb,"Propinas"),["Id. Venta","Valor"]);
+  const F=table(findSheet(wb,"Ventas Fiscales"),["Id. Venta","Total"]);
+  const MI=parseMasInfo(findSheet(wb,"Más Info"));
+
+  const rowsOf=(X)=>X?X.data.filter(r=>validId(r["id venta"])):[];
+  const adic=rowsOf(A).map(r=>({id:num(r["id venta"]),precio:num(r["precio"]),canc:yes(r["cancelada"]),prod:r["producto"]||"",motivo:r["motivo de cancelacion"]||""}));
+  const mods=rowsOf(AM).map(r=>({id:num(r["id venta"]),precio:num(r["precio"]),canc:yes(r["cancelada"])}));
+  const desc=rowsOf(D).map(r=>({id:num(r["id venta"]),valor:num(r["valor"]),pct:num(r["porcentaje"]),canc:yes(r["cancelado"]),nombre:(r["nombre descuento"]||"Sin nombre").toString().trim(),creado:dt(r["creacion descuento"]),por:r["creado por"]||""}));
+  const pagos=rowsOf(P).map(r=>({id:num(r["id venta"]),fecha:dt(r["fecha pago"]),medio:(r["medio de pago"]||"Sin medio").toString().trim(),monto:num(r["monto"]),canc:yes(r["cancelado"])}));
+  const envios=rowsOf(E).map(r=>({id:num(r["id venta"]),valor:num(r["valor"]),canc:yes(r["cancelado"])}));
+  const props=rowsOf(T).map(r=>({id:num(r["id venta"]),valor:num(r["valor"]),canc:yes(r["cancelada"])}));
+  const fisc=rowsOf(F).map(r=>({id:num(r["id venta"]),creado:dt(r["creacion"]),tipo:(r["tipo doc"]||"").toString(),letra:r["letra doc"]||"",nro:r["n doc"]||"",total:num(r["total"]),neto:num(r["total sin impuestos"]),
+    iva:Object.fromEntries(Object.keys(r).filter(k=>/^iva \d+( \d+)?$/.test(k)).map(k=>[k.slice(4).replace(" ",","),num(r[k])]))}));
+
+  const has={adic:!!A,mods:!!AM&&mods.length>0,desc:!!D,pagos:!!P,envio:!!E,prop:!!T,fisc:!!F,mi:!!MI};
+  const onClosed=x=>byId.has(x.id);
+
+  // por venta
+  const addBy=groupSum(adic.filter(a=>!a.canc&&onClosed(a)),a=>a.id,a=>a.precio);
+  const modBy=groupSum(mods.filter(a=>!a.canc&&onClosed(a)),a=>a.id,a=>a.precio);
+  const descBy=groupSum(desc.filter(a=>!a.canc&&onClosed(a)),a=>a.id,a=>a.valor);
+  const envBy=groupSum(envios.filter(a=>!a.canc&&onClosed(a)),a=>a.id,a=>a.valor);
+  const pagBy=groupSum(pagos.filter(a=>!a.canc&&onClosed(a)),a=>a.id,a=>a.monto);
+  const propBy=groupSum(props.filter(a=>!a.canc&&onClosed(a)),a=>a.id,a=>a.valor);
+  const fiscBy=groupSum(fisc,a=>a.id,a=>a.total);
+
+  // ¿los modificadores ya están dentro del precio de la adición?
+  let useMods=false;
+  if(has.adic&&has.mods){
+    let a0=0,a1=0;for(const v of cerr){const b=(addBy.get(v.id)||0)-(descBy.get(v.id)||0)+(envBy.get(v.id)||0);if(Math.abs(b-v.total)<=TOL)a0++;if(Math.abs(b+(modBy.get(v.id)||0)-v.total)<=TOL)a1++;}
+    useMods=a1>a0;
+  }
+  const bruto=sum(cerr,v=>(addBy.get(v.id)||0)+(useMods?(modBy.get(v.id)||0):0));
+  const descTot=sum(cerr,v=>descBy.get(v.id)||0);
+  const envTot=sum(cerr,v=>envBy.get(v.id)||0);
+  const propTot=sum(cerr,v=>propBy.get(v.id)||0);
+  const descByName=groupSum(desc.filter(a=>!a.canc&&onClosed(a)),a=>a.nombre,a=>a.valor);
+
+  const R={desde,hasta,ventas,cerr,elim,otras,totalVentas,bruto,descTot,envTot,propTot,descByName,has,useMods,finds:[],comps:[]};
+  const F_=(level,title,amount,detail,opts={})=>R.finds.push(Object.assign({level,title,amount,detail},opts));
+
+  /* 1. Composición de cada venta */
+  if(has.adic){
+    const bad=[];
+    for(const v of cerr){
+      const exp=(addBy.get(v.id)||0)+(useMods?(modBy.get(v.id)||0):0)-(descBy.get(v.id)||0)+(envBy.get(v.id)||0);
+      const d=v.total-exp; if(Math.abs(d)>TOL)bad.push({v,exp,d});
+    }
+    R.residual=totalVentas-(bruto-descTot+envTot);
+    if(bad.length)F_("warn","Ventas cuyo total no surge de productos, descuentos y envío",sum(bad,b=>b.d),
+      `${pl(bad.length,"venta tiene","ventas tienen")} un total distinto de (productos − descuentos + envío). Suele ser tasa de servicio, recargos o redondeos. La diferencia acumulada es ${$$(sum(bad,b=>b.d))}.`,
+      {table:{cols:["Venta","Fecha","Total","Esperado","Diferencia"],rows:bad.slice(0,200).map(b=>[b.v.id,fd(b.v.fecha),$$(b.v.total),$$(b.exp),$$(b.d)]),num:[2,3,4]}});
+    else F_("ok","Cada venta cierra contra sus productos y descuentos",null,`Las ${nInt(cerr.length)} ventas cerradas coinciden con productos − descuentos + envío. La diferencia entre lo cargado y lo vendido se explica solo por descuentos${envTot?" y envíos":""}.`);
+  }
+
+  /* 2. Pagos vs total por venta */
+  if(has.pagos){
+    const menos=[],mas=[];
+    for(const v of cerr){const p=pagBy.get(v.id)||0;const d=p-v.total;if(d<-TOL)menos.push({v,p,d});else if(d>TOL)mas.push({v,p,d});}
+    if(menos.length){const s=-sum(menos,x=>x.d);R.comps.push({k:"impago",label:"Saldo de ventas sin cobrar",value:-s});
+      F_("alert","Ventas cerradas con cobro incompleto",s,`${pl(menos.length,"venta se cerró","ventas se cerraron")} con pagos menores al total (por ejemplo, ventas en $0 de pago, cuenta corriente o pagos borrados). Ese saldo figura como venta pero nunca ingresó.`,
+      {table:{cols:["Venta","Fecha","Total","Pagado","Falta"],rows:menos.map(x=>[x.v.id,fd(x.v.fecha),$$(x.v.total),$$(x.p),$$(-x.d)]),num:[2,3,4]},client:`Hay ${pl(menos.length,"venta cerrada","ventas cerradas")} por ${$$(s)} que no tienen el cobro completo registrado, así que suman como venta pero no como ingreso.`});}
+    if(mas.length){const s=sum(mas,x=>x.d);F_("warn","Ventas con más pagos que el total",s,`${pl(mas.length,"venta registra","ventas registran")} pagos por encima del total. Puede ser un vuelto mal cargado o un pago duplicado.`,
+      {table:{cols:["Venta","Fecha","Total","Pagado","Exceso"],rows:mas.map(x=>[x.v.id,fd(x.v.fecha),$$(x.v.total),$$(x.p),$$(x.d)]),num:[2,3,4]}});}
+    if(!menos.length&&!mas.length)F_("ok","Lo vendido coincide con lo cobrado",null,`La suma de pagos activos es igual al total de ventas cerradas (${$$(totalVentas)}).`);
+
+    const fuera=pagos.filter(p=>!p.canc&&onClosed(p)&&p.fecha&&!inPer(p.fecha));
+    if(fuera.length){const s=sum(fuera,p=>p.monto);R.comps.push({k:"pagofuera",label:"Pagos registrados fuera del período",value:-s});
+      F_("warn","Cobros registrados en otro período",s,`${pl(fuera.length,"pago","pagos")} de ventas de este período con fecha de cobro fuera del período. Si el cliente mira la caja o el banco por fecha de cobro, aparecen en otro mes.`,
+      {table:{cols:["Venta","Fecha de pago","Medio","Monto"],rows:fuera.map(p=>[p.id,fdt(p.fecha),esc(p.medio),$$(p.monto)]),num:[3]},client:`Hay ${$$(s)} cobrados con fecha fuera del período (ventas de este mes cobradas o cerradas después), que en la caja o el banco aparecen en otro mes.`});}
+
+    const pc=pagos.filter(p=>p.canc);
+    if(pc.length){const s=sum(pc,p=>p.monto);R.comps.push({k:"pagcanc",label:"Pagos cancelados",value:s});
+      F_("info","Pagos cancelados",s,`${pl(pc.length,"pago se cargó","pagos se cargaron")} y luego se cancelaron. No suman en Fudo, pero si se pasó la tarjeta o el posnet antes de cancelar, pueden aparecer en la liquidación o requerir una devolución.`,
+      {table:{cols:["Venta","Fecha","Medio","Monto"],rows:pc.map(p=>[p.id,fdt(p.fecha),esc(p.medio),$$(p.monto)]),num:[3]}});}
+  }
+
+  /* 3. Ventas cerradas fuera de período */
+  const tarde=cerr.filter(v=>v.cerrada&&hasta&&v.cerrada>=hasta);
+  if(tarde.length)F_("warn","Ventas cerradas después del fin del período",sum(tarde,v=>v.total),`${pl(tarde.length,"venta abierta","ventas abiertas")} en el período, con cierre posterior al fin del mes. Si el cliente filtra por fecha de cierre o de cobro en otro reporte, quedan en el mes siguiente.`,
+    {table:{cols:["Venta","Abierta","Cerrada","Total"],rows:tarde.map(v=>[v.id,fd(v.fecha),fdt(v.cerrada),$$(v.total)]),num:[3]}});
+
+  /* 4. Descuentos */
+  if(has.desc&&descTot>0){
+    const tardios=desc.filter(d=>!d.canc&&onClosed(d)&&d.creado&&hasta&&d.creado>=hasta);
+    const altos=desc.filter(d=>!d.canc&&onClosed(d)&&d.pct>=50);
+    const sinMot=[...descByName].filter(([n])=>/sin (motivo|nombre)/i.test(n)).reduce((t,[,v])=>t+v,0);
+    R.comps.push({k:"desc",label:"Descuentos y bonificaciones",value:descTot});
+    let det=`Los descuentos explican ${$$(descTot)} entre lo cargado en productos (${$$(bruto)}) y lo vendido. `;
+    if(sinMot>0)det+=`${$$(sinMot)} se aplicaron sin motivo o sin nombre, lo que hace difícil que el cliente los identifique. `;
+    if(altos.length)det+=`${pl(altos.length,"descuento es","descuentos son")} del 50 % o más. `;
+    if(tardios.length)det+=`${pl(tardios.length,"descuento se aplicó","descuentos se aplicaron")} después del fin del período, cambiando el total de una venta ya pasada.`;
+    F_(sinMot>0||tardios.length?"warn":"info","Descuentos y bonificaciones",descTot,det,
+      {table:{cols:["Venta","Descuento","%","Monto","Aplicado","Por"],rows:desc.filter(d=>!d.canc&&onClosed(d)).sort((a,b)=>b.valor-a.valor).slice(0,300).map(d=>[d.id,esc(d.nombre),d.pct?d.pct+" %":"",$$(d.valor),fdt(d.creado),esc(d.por)]),num:[3]},
+       client:`Se aplicaron descuentos por ${$$(descTot)} (${[...descByName].sort((a,b)=>b[1]-a[1]).map(([n,v])=>`${n}: ${$$(v)}`).join("; ")}). El reporte de productos muestra el precio de lista, y la venta ya tiene el descuento restado.`});
+  }
+
+  /* 5. Envío */
+  if(envTot>0){R.comps.push({k:"envio",label:"Costos de envío",value:-envTot});
+    F_("info","Costos de envío incluidos en la venta",envTot,`Las ventas incluyen ${$$(envTot)} de costo de envío. Si el delivery lo cobra una app o un tercero, ese monto puede no llegar al local.`,{client:`El total de ventas incluye ${$$(envTot)} de costos de envío.`});}
+
+  /* 6. Propinas */
+  if(has.prop&&propTot>0){
+    R.comps.push({k:"prop",label:"Propinas",value:propTot});
+    const byMed=new Map();for(const v of cerr){const p=propBy.get(v.id)||0;if(!p)continue;const k=v.medio||"Sin medio";byMed.set(k,(byMed.get(k)||0)+p);}
+    F_("info","Propinas fuera del total de ventas",propTot,`Fudo registra ${$$(propTot)} de propinas aparte: no suman en Ventas ni en Pagos. Cuando se cobran con tarjeta o FudoPagos, sí entran en la liquidación, por eso el cliente puede ver más ingreso que venta.`,
+      {table:{cols:["Medio de la venta","Propinas"],rows:[...byMed].sort((a,b)=>b[1]-a[1]).map(([k,v])=>[esc(k),$$(v)]),num:[1]},client:`Las propinas (${$$(propTot)}) se registran aparte y no forman parte del total de ventas, pero si se cobraron con tarjeta o FudoPagos aparecen en las liquidaciones.`});
+  }
+
+  /* 7. Ventas en $0 */
+  const cero=cerr.filter(v=>Math.abs(v.total)<=TOL);
+  if(cero.length)F_("info","Ventas cerradas en $0",0,`${pl(cero.length,"venta se cerró","ventas se cerraron")} sin monto (${nInt(sum(cero,v=>v.personas))} personas). No afectan importes, pero pueden explicar diferencias de cubiertos entre reportes.`,
+    {table:{cols:["Venta","Fecha","Personas","Mozo"],rows:cero.map(v=>[v.id,fd(v.fecha),v.personas,esc(v.mozo)]),num:[2]}});
+
+  /* 8. Más Info */
+  if(MI){
+    const miTot=MI.general["total"];
+    if(miTot!=null){const d=miTot-totalVentas;
+      if(Math.abs(d)>TOL)F_("alert","El total de Más Info no coincide con la pestaña Ventas",d,`Más Info informa ${$$(miTot)} y la suma de ventas cerradas da ${$$(totalVentas)}. Suele pasar si el archivo se editó a mano o si se exportaron rangos distintos.`);
+    }
+    const miPers=MI.general["personas"];const per=sum(cerr,v=>v.personas);
+    if(miPers!=null&&Math.abs(miPers-per)>0){const pc=sum(cero,v=>v.personas);
+      F_("info","Diferencia de cubiertos entre Ventas y Más Info",null,`La pestaña Ventas suma ${nInt(per)} personas y Más Info informa ${nInt(miPers)} (diferencia de ${nInt(per-miPers)}). ${cero.length?`Las ventas cerradas en $0 suman ${nInt(pc)} personas, que es la causa más probable.`:""}`);}
+    const med=MI.sections["medios de pago"];
+    if(med&&has.pagos){
+      const pm=groupSum(pagos.filter(p=>!p.canc&&onClosed(p)),p=>norm(p.medio),p=>p.monto);
+      const dif=med.filter(([k,v])=>norm(k)!=="sin pagar"&&Math.abs((pm.get(norm(k))||0)-v)>TOL);
+      const sp=med.find(([k])=>norm(k)==="sin pagar");
+      if(dif.length)F_("warn","Medios de pago de Más Info distintos a la pestaña Pagos",null,`${pl(dif.length,"medio de pago no coincide","medios de pago no coinciden")} entre ambas pestañas.`,{table:{cols:["Medio","Más Info","Pagos"],rows:dif.map(([k,v])=>[esc(k),$$(v),$$(pm.get(norm(k))||0)]),num:[1,2]}});
+      if(sp&&sp[1]>TOL)F_("alert","Más Info informa ventas sin pagar",sp[1],`Hay ${$$(sp[1])} de ventas sin pago asignado. Es venta registrada que no figura como ingreso.`);
+    }
+  }
+
+  /* 9. Fiscal */
+  if(has.fisc){
+    const fis=cerr.filter(v=>v.fiscal);const noFis=cerr.filter(v=>!v.fiscal);
+    const noFisTot=sum(noFis,v=>v.total);
+    const anuladas=[],parciales=[];
+    for(const v of fis){const f=fiscBy.get(v.id)||0;if(Math.abs(f)<=TOL)anuladas.push(v);else if(Math.abs(f-v.total)>TOL)parciales.push({v,f});}
+    const docsVentas=fisc.filter(f=>byId.has(f.id));
+    const docsTot=sum(docsVentas,f=>f.total);
+    const fuera=docsVentas.filter(f=>f.creado&&!inPer(f.creado));
+    const fueraTot=sum(fuera,f=>f.total);
+    const nc=fisc.filter(f=>/credito/i.test(norm(f.tipo)));
+    const huerf=fisc.filter(f=>!byId.has(f.id));
+    R.fiscal={noFisTot,noFis,anuladasTot:sum(anuladas,v=>v.total),anuladas,parcialTot:sum(parciales,x=>x.v.total-x.f),parciales,docsTot,fueraTot,fuera,nc,huerf};
+    // Desglose por alícuota de IVA (por venta, neteando notas de crédito)
+    const hasRates=docsVentas.some(f=>Object.keys(f.iva).length);
+    if(hasRates){
+      const pv=new Map();
+      for(const f of docsVentas){let o=pv.get(f.id);if(!o){o={tot:0,neto:0,iva:{}};pv.set(f.id,o);}o.tot+=f.total;o.neto+=f.neto;for(const k in f.iva)o.iva[k]=(o.iva[k]||0)+f.iva[k];}
+      const g=new Map();
+      for(const o of pv.values()){
+        if(Math.abs(o.tot)<=TOL)continue;
+        const rs=Object.keys(o.iva).filter(k=>Math.abs(o.iva[k])>TOL).sort((a,b)=>num(a)-num(b));
+        const key=rs.join("+")||"0";
+        let x=g.get(key);if(!x){x={rates:rs,n:0,tot:0,neto:0,iva:{}};g.set(key,x);}
+        x.n++;x.tot+=o.tot;x.neto+=o.neto;for(const k of rs)x.iva[k]=(x.iva[k]||0)+o.iva[k];
+      }
+      R.fiscal.alic=[...g.values()].sort((a,b)=>b.tot-a.tot);
+    }
+
+    const byMed=groupSum(noFis,v=>v.medio||"Sin medio",v=>v.total);
+    R.comps.push({k:"nofis",label:"Ventas no facturadas",value:-noFisTot});
+    F_("info","Ventas no facturadas",noFisTot,`${pl(noFis.length,"venta cerrada","ventas cerradas")} (${$$(noFisTot)}) no tienen comprobante fiscal. No aparecen en el Libro IVA ni en Ventas Fiscales.`,
+      {table:{cols:["Medio de pago","Monto"],rows:[...byMed].sort((a,b)=>b[1]-a[1]).map(([k,v])=>[esc(k),$$(v)]),num:[1]},client:`${$$(noFisTot)} corresponden a ventas sin factura, que no figuran en el Libro IVA.`});
+
+    if(anuladas.length){R.comps.push({k:"anul",label:"Facturas anuladas con nota de crédito",value:-R.fiscal.anuladasTot});
+      F_("warn","Ventas marcadas como fiscales sin comprobante vigente",R.fiscal.anuladasTot,`${pl(anuladas.length,"venta figura","ventas figuran")} como fiscales pero su factura se anuló con nota de crédito y no se volvió a emitir. Muchas veces pasa al agregar un descuento o cambiar el medio de pago después de facturar.`,
+      {table:{cols:["Venta","Fecha","Total","Medio"],rows:anuladas.map(v=>[v.id,fd(v.fecha),$$(v.total),esc(v.medio)]),num:[2]},client:`Hay ${pl(anuladas.length,"venta","ventas")} por ${$$(R.fiscal.anuladasTot)} cuya factura se anuló con nota de crédito y no se volvió a emitir.`});}
+    if(parciales.length){R.comps.push({k:"parc",label:"Diferencia en ventas facturadas parcialmente",value:-R.fiscal.parcialTot});
+      F_("warn","Ventas con factura por un monto distinto al total",R.fiscal.parcialTot,`${pl(parciales.length,"venta tiene","ventas tienen")} comprobantes que no suman lo mismo que la venta.`,
+      {table:{cols:["Venta","Fecha","Total venta","Facturado","Diferencia"],rows:parciales.map(x=>[x.v.id,fd(x.v.fecha),$$(x.v.total),$$(x.f),$$(x.v.total-x.f)]),num:[2,3,4]}});}
+    if(fuera.length){R.comps.push({k:"fiscfuera",label:"Facturas emitidas en otro mes",value:-fueraTot});
+      F_("alert","Facturas de este período emitidas en otro mes",fueraTot,`${pl(fuera.length,"comprobante corresponde","comprobantes corresponden")} a ventas de este período pero se emitieron con fecha fuera de él. El Libro IVA los toma en el mes de emisión, así que no coincide con Ventas Fiscales.`,
+      {table:{cols:["Comprobante","Emitido","Venta","Total"],rows:fuera.map(f=>[esc(`${f.tipo} ${f.letra} ${f.nro}`),fdt(f.creado),f.id,$$(f.total)]),num:[3]},client:`Hay ${pl(fuera.length,"factura","facturas")} por ${$$(fueraTot)} de ventas de este período emitidas en otro mes; el Libro IVA las toma en el mes de emisión.`});}
+    if(nc.length)F_("info","Notas de crédito emitidas",sum(nc,f=>f.total),`${pl(nc.length,"nota de crédito resta","notas de crédito restan")} ${$$(-sum(nc,f=>f.total))} en lo facturado.`,
+      {table:{cols:["Comprobante","Emitida","Venta","Total"],rows:nc.map(f=>[esc(`${f.tipo} ${f.letra} ${f.nro}`),fdt(f.creado),f.id,$$(f.total)]),num:[3]}});
+    if(huerf.length)F_("warn","Comprobantes de ventas que no están en este archivo",sum(huerf,f=>f.total),`${pl(huerf.length,"comprobante apunta","comprobantes apuntan")} a ventas que no figuran como cerradas en este período.`,
+      {table:{cols:["Comprobante","Emitido","Venta","Total"],rows:huerf.map(f=>[esc(`${f.tipo} ${f.letra} ${f.nro}`),fdt(f.creado),f.id,$$(f.total)]),num:[3]}});
+    R.comps.push({k:"efvo",label:"Cobros en efectivo",value:0});// se completa abajo
+  }
+
+  /* 10. Medios: efectivo vs electrónico */
+  if(has.pagos){
+    const pm=groupSum(pagos.filter(p=>!p.canc&&onClosed(p)),p=>p.medio,p=>p.monto);
+    R.pagosMedio=pm;
+    const ef=[...pm].filter(([k])=>/efectivo/i.test(k)).reduce((t,[,v])=>t+v,0);
+    const c=R.comps.find(x=>x.k==="efvo");if(c)c.value=-ef;else R.comps.push({k:"efvo",label:"Cobros en efectivo",value:-ef});
+  }
+  R.comps=R.comps.filter(c=>Math.abs(c.value)>TOL);
+
+  /* 11. Cancelaciones y eliminadas (informativo) */
+  const ac=adic.filter(a=>a.canc);
+  if(ac.length){const s=sum(ac,a=>a.precio);R.comps.push({k:"adcanc",label:"Productos cancelados",value:s});
+    F_("info","Productos cancelados",s,`${pl(ac.length,"producto se cargó","productos se cargaron")} y se cancelaron. No suman en ventas; solo importa si el cliente compara contra comandas o pedidos de cocina.`);}
+  if(elim.length)F_("info","Ventas eliminadas",null,`${pl(elim.length,"venta figura","ventas figuran")} como eliminadas (muchas por mesas mezcladas). No suman en ningún total.`);
+  if(otras.length)F_("warn","Ventas que no están cerradas",sum(otras,v=>v.total),`${pl(otras.length,"venta está","ventas están")} en otro estado (${[...new Set(otras.map(v=>v.estadoTxt))].join(", ")}). No suman como venta cerrada.`,
+    {table:{cols:["Venta","Fecha","Estado","Total"],rows:otras.map(v=>[v.id,fd(v.fecha),esc(v.estadoTxt),$$(v.total)]),num:[3]}});
+
+  const order={alert:0,warn:1,info:2,ok:3};
+  R.finds.sort((a,b)=>order[a.level]-order[b.level]||Math.abs(b.amount||0)-Math.abs(a.amount||0));
+  return R;
+}
+
+/* ---------- render ---------- */
+const ln=(l,v,cls="")=>`<div class="ln ${cls}"><span class="l">${l}</span><span class="v">${v}</span></div>`;
+function render(R,fileName){
+  $("fname").textContent=fileName;
+  $("fmeta").textContent=`Período ${fd(R.desde)} al ${fd(R.hasta?new Date(R.hasta-1):null)} · ${nInt(R.cerr.length)} ventas cerradas`;
+
+  // Ticket 1: de productos a ventas y cobros
+  let h=`<h2>De lo cargado a lo vendido</h2><div class="sub">Cómo se arma el total de ventas</div>`;
+  if(R.has.adic){
+    h+=ln("Productos cargados (precio de lista)",$$(R.bruto));
+    if(R.descTot){h+=ln("Descuentos y bonificaciones","− "+$$(R.descTot),"minus");
+      for(const [n,v] of [...R.descByName].sort((a,b)=>b[1]-a[1]))h+=ln(esc(n),$$(v),"ind");}
+    if(R.envTot)h+=ln("Costos de envío","+ "+$$(R.envTot),"plus");
+    if(Math.abs(R.residual||0)>TOL)h+=ln("Otros cargos sin detalle (tasa, recargos)",(R.residual>0?"+ ":"− ")+$$(Math.abs(R.residual)),R.residual>0?"plus":"minus");
+  }
+  h+=ln("Ventas cerradas",$$(R.totalVentas),"tot");
+  if(R.pagosMedio){
+    h+=`<div class="sep"></div><h3>Cómo se cobró</h3>`;
+    for(const [k,v] of [...R.pagosMedio].sort((a,b)=>b[1]-a[1]))h+=ln(esc(k),$$(v));
+    const pt=[...R.pagosMedio.values()].reduce((a,b)=>a+b,0);
+    h+=ln("Total cobrado",$$(pt),"tot");
+    h+=ln("Control ventas vs cobros",Math.abs(pt-R.totalVentas)<=TOL?'<span class="ok">Coincide</span>':`<span class="bad">${$$(pt-R.totalVentas)}</span>`,"chk");
+  }
+  $("t1").innerHTML=h;
+
+  // Ticket 2: de ventas a facturado
+  if(R.fiscal){const F=R.fiscal;
+    let t=`<h2>De lo vendido a lo facturado</h2><div class="sub">Por qué no coincide con Ventas Fiscales ni con el Libro IVA</div>`;
+    t+=ln("Ventas cerradas",$$(R.totalVentas));
+    t+=ln("Ventas sin factura","− "+$$(F.noFisTot),"minus");
+    if(F.anuladasTot)t+=ln("Facturas anuladas y no reemitidas","− "+$$(F.anuladasTot),"minus");
+    if(Math.abs(F.parcialTot)>TOL)t+=ln("Facturadas por otro monto",(F.parcialTot>0?"− ":"+ ")+$$(Math.abs(F.parcialTot)),"minus");
+    t+=ln("Comprobantes de ventas del período",$$(F.docsTot),"tot");
+    const chk=R.totalVentas-F.noFisTot-F.anuladasTot-F.parcialTot-F.docsTot;
+    if(Math.abs(chk)>TOL)t+=ln("Diferencia sin explicar",`<span class="bad">${$$(chk)}</span>`,"chk");
+    if(F.fueraTot){t+=ln("Emitidos con fecha de otro mes","− "+$$(F.fueraTot),"minus");
+      t+=ln("Facturado con fecha del período",$$(F.docsTot-F.fueraTot),"tot");
+      t+=`<p class="sub" style="margin-top:10px">El Libro IVA del mes además suma facturas emitidas en este período por ventas del mes anterior, que no están en este archivo.</p>`;}
+    if(F.alic&&F.alic.length){
+      t+=`<div class="sep"></div><h3>Ventas facturadas por alícuota de IVA</h3>`;
+      for(const a of F.alic){
+        const name=a.rates.length?"IVA "+a.rates.map(r=>r+" %").join(" y "):"Sin IVA discriminado";
+        t+=ln(`${esc(name)} · ${pl(a.n,"venta","ventas")}`,$$(a.tot));
+        if(a.rates.length){t+=ln("Neto gravado",$$(a.neto),"ind");for(const r of a.rates)t+=ln(`IVA ${r} %`,$$(a.iva[r]),"ind");}
+      }
+      if(F.alic.length===1&&F.alic[0].rates.length===1)t+=`<p class="sub" style="margin-top:10px">Todas las ventas facturadas del período tienen IVA ${F.alic[0].rates[0]} %.</p>`;
+    }
+    $("t2").innerHTML=t;$("t2").classList.remove("hidden");
+  }else $("t2").classList.add("hidden");
+
+  // Ticket 3: lo que no está en ventas
+  const extra=[];
+  if(R.propTot)extra.push(["Propinas (entran en liquidaciones de tarjeta)","+ "+$$(R.propTot),"plus"]);
+  const pc=R.comps.find(c=>c.k==="pagcanc");if(pc)extra.push(["Pagos cancelados",$$(pc.value),""]);
+  const ac=R.comps.find(c=>c.k==="adcanc");if(ac)extra.push(["Productos cancelados",$$(ac.value),""]);
+  if(extra.length){let t=`<h2>Lo que queda afuera de ventas</h2><div class="sub">Montos que el cliente puede ver en otros lados</div>`;
+    for(const e of extra)t+=ln(...e);$("t3").innerHTML=t;$("t3").classList.remove("hidden");}else $("t3").classList.add("hidden");
+
+  // Hallazgos
+  $("finds").innerHTML=findsHTML(R.finds);
+  renderClient(R);
+}
+function findsHTML(list){
+  const lbl={alert:"Revisar",warn:"Atención",info:"Contexto",ok:"Correcto"};
+  return list.map(f=>{
+    let t="";
+    if(f.table){t=`<details><summary>Ver detalle (${f.table.rows.length}${f.table.rows.length>=200?"+":""})</summary><div class="tbl"><table><thead><tr>${f.table.cols.map((c,i)=>`<th class="${f.table.num.includes(i)?"n":""}">${c}</th>`).join("")}</tr></thead><tbody>${f.table.rows.map(r=>`<tr>${r.map((c,i)=>`<td class="${f.table.num.includes(i)?"n":""}">${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div></details>`;}
+    return `<article class="find ${f.level}"><header><h3><span class="tag ${f.level}">${lbl[f.level]}</span>${esc(f.title)}</h3>${f.amount?`<span class="amt">${$$(f.amount)}</span>`:""}</header><p>${esc(f.detail)}</p>${t}</article>`;
+  }).join("");}
+function renderClient(R){
+  // Texto cliente
+  const per=`del ${fd(R.desde)} al ${fd(R.hasta?new Date(R.hasta-1):null)}`;
+  let txt=`Hola, te paso el detalle de las diferencias del período ${per}.\n\n`;
+  txt+=`El total de ventas cerradas es ${$$(R.totalVentas)}`;
+  if(R.has.adic&&R.descTot)txt+=`, que surge de ${$$(R.bruto)} en productos menos ${$$(R.descTot)} de descuentos`;
+  txt+=`.`;
+  if(R.pagosMedio){const pt=[...R.pagosMedio.values()].reduce((a,b)=>a+b,0);if(Math.abs(pt-R.totalVentas)<=TOL)txt+=` Lo cobrado coincide exactamente con lo vendido.`;}
+  txt+=`\n\nLo que explica las diferencias:\n`;
+  for(const f of R.finds)if(f.client)txt+=`• ${f.client}\n`;
+  txt+=`\nCualquier duda lo vemos juntos.`;
+  $("clientTxt").value=txt;
+
+  $("cmpOut").innerHTML="";$("cmpVal").value="";
+  window.__R=R;
+}
+
+/* ---------- comparador ---------- */
+const FAM={nofis:"fis",anul:"fis",parc:"fis",fiscfuera:"fis",efvo:"cob",pagofuera:"cob",pagcanc:"cob",impago:"cob",prop:"cob",desc:"prod",envio:"prod",adcanc:"prod"};
+function explain(R,target){
+  const comps=R.comps.slice(0,14);
+  const res=[];const n=comps.length;
+  for(let m=0;m<(1<<n);m++){
+    let s=R.totalVentas,used=[];
+    for(let i=0;i<n;i++)if(m&(1<<i)){s+=comps[i].value;used.push(comps[i]);}
+    // cada combinación usa una sola familia de conceptos (fiscal, cobros o productos)
+    const fams=new Set(used.map(c=>FAM[c.k]||"x"));if(fams.size>1)continue;
+    res.push({used,s,r:target-s});
+  }
+  res.sort((a,b)=>Math.abs(a.r)-Math.abs(b.r)||a.used.length-b.used.length);
+  const seen=new Set(),out=[];
+  for(const x of res){const k=x.used.map(c=>c.k).sort().join();if(seen.has(k))continue;seen.add(k);out.push(x);if(out.length===3)break;}
+  return out;
+}
+$("cmpBtn").addEventListener("click",()=>{
+  const R=window.__R;if(!R)return;
+  const raw=$("cmpVal").value.trim();
+  if(!raw){$("cmpOut").innerHTML=`<p class="bad">Ingresá un monto para comparar.</p>`;return;}
+  let s=raw.replace(/[$\s]/g,"");
+  if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,"").replace(",",".");else s=s.replace(/[.,]/g,"");
+  const t=parseFloat(s);if(!isFinite(t)){$("cmpOut").innerHTML=`<p class="bad">El monto no es válido. Usá solo números, por ejemplo 323352750.</p>`;return;}
+  const d=t-R.totalVentas;
+  let h=`<p>Diferencia contra ventas (${$$(R.totalVentas)}): <strong>${(d>=0?"+ ":"− ")+$$(Math.abs(d))}</strong></p>`;
+  if(Math.abs(d)<=TOL){$("cmpOut").innerHTML=h+`<p class="ok">El monto coincide con las ventas cerradas.</p>`;return;}
+  const ex=explain(R,t);
+  h+=ex.map((x,i)=>`<div class="combo"><h3>${Math.abs(x.r)<=TOL?'<span class="tag ok">Explica todo</span>':`<span class="tag ${i===0?"warn":"info"}">${i===0?"Más cercana":"Alternativa"}</span>`}Ventas ${x.used.map(c=>`${c.value>=0?"+":"−"} ${esc(c.label.toLowerCase())}`).join(" ")||"sin ajustes"}</h3>
+    ${x.used.map(c=>ln(esc(c.label),(c.value>=0?"+ ":"− ")+$$(Math.abs(c.value)),c.value>=0?"plus":"minus")).join("")}
+    <div class="res">${Math.abs(x.r)<=TOL?"Llega exacto al monto ingresado.":`Queda una diferencia de ${$$(x.r)} sin explicar con los datos del archivo.`}</div></div>`).join("");
+  h+=`<p class="sub" style="margin-top:8px">Si la diferencia restante es chica, puede venir de facturas de ventas del mes anterior emitidas en este mes, comisiones o retenciones de las tarjetas, que no están en este archivo.</p>`;
+  $("cmpOut").innerHTML=h;
+});
+
+/* ---------- carga ---------- */
+function showErr(m){$("error").textContent=m;$("error").classList.remove("hidden");}
+async function load(file){
+  $("error").classList.add("hidden");
+  if(!/\.(xls|xlsx)$/i.test(file.name)){showErr("El archivo tiene que ser .xls o .xlsx exportado desde Fudo.");return;}
+  if(typeof XLSX==="undefined"){showErr("No se pudo cargar el lector de Excel. Revisá tu conexión y recargá la página.");return;}
+  try{
+    const buf=await file.arrayBuffer();
+    const wb=XLSX.read(buf,{type:"array",cellDates:true});
+    const R=analyze(wb);
+    render(R,file.name);
+    window.__WB={wb,name:file.name};if(window.__onFudoWB)window.__onFudoWB();
+    $("drop").classList.add("hidden");$("out").classList.remove("hidden");
+    window.scrollTo({top:0});
+  }catch(e){console.error(e);showErr(e.message||"No pudimos leer el archivo.");}
+}
+const drop=$("drop"),inp=$("file");
+inp.addEventListener("change",e=>{if(e.target.files[0])load(e.target.files[0]);inp.value="";});
+drop.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();inp.click();}});
+["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over");}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over");}));
+drop.addEventListener("drop",e=>{const f=e.dataTransfer.files[0];if(f)load(f);});
+$("reset").addEventListener("click",()=>{$("out").classList.add("hidden");$("drop").classList.remove("hidden");window.__R=null;});
+$("copyBtn").addEventListener("click",async()=>{
+  const ta=$("clientTxt");
+  try{await navigator.clipboard.writeText(ta.value);$("copyMsg").textContent="Copiado";}
+  catch(_){ta.select();try{document.execCommand("copy");$("copyMsg").textContent="Copiado";}catch(__){$("copyMsg").textContent="Seleccioná el texto y copialo con Ctrl+C";}}
+  setTimeout(()=>$("copyMsg").textContent="",2500);
+});
+
+/* =================== Pestaña Fudo vs ARCA =================== */
+const CBTE={1:["f","A"],2:["nd","A"],3:["nc","A"],6:["f","B"],7:["nd","B"],8:["nc","B"],11:["f","C"],12:["nd","C"],13:["nc","C"],
+  51:["f","M"],52:["nd","M"],53:["nc","M"],81:["f","A"],82:["f","B"],83:["f","B"],111:["f","C"],
+  201:["f","A"],202:["nd","A"],203:["nc","A"],206:["f","B"],207:["nd","B"],208:["nc","B"],211:["f","C"],212:["nd","C"],213:["nc","C"]};
+const KIND={f:"Factura",nd:"Nota de Débito",nc:"Nota de Crédito"};
+const kindOf=t=>{const n=norm(t);return n.includes("credito")?"nc":n.includes("debito")?"nd":"f";};
+const docName=d=>`${KIND[d.kind]} ${d.letra} ${d.pv!=null?String(d.pv).padStart(4,"0")+"-":""}${String(d.nro).padStart(8,"0")}`;
+const keyOf=d=>`${d.kind}|${d.letra}|${d.nro}`;
+const A_={fudo:null,arca:null,pv:null};
+
+function parseFudoFiscal(wb){
+  const F=table(findSheet(wb,"Ventas Fiscales"),["Id. Venta","Tipo Doc.","N° Doc.","Total"]);
+  if(!F)throw new Error("El archivo de Fudo no tiene la pestaña Ventas Fiscales. Exportá el reporte de ventas completo.");
+  const V=table(findSheet(wb,"Ventas"),["Id","Estado","Total"]);
+  let desde=null,hasta=null;const ventas=new Map();
+  if(V){for(const r of V.pre){const k=norm(r[0]);if(k==="desde")desde=dt(r[1]);if(k==="hasta")hasta=dt(r[1]);}
+    for(const r of V.data)if(validId(r["id"]))ventas.set(num(r["id"]),{estado:norm(r["estado"]),total:num(r["total"]),fecha:dt(r["fecha"]),medio:r["medio de pago"]||""});}
+  const docs=F.data.filter(r=>validId(r["n doc"])).map(r=>({
+    venta:num(r["id venta"]),fecha:dt(r["creacion"]),kind:kindOf(r["tipo doc"]),letra:String(r["letra doc"]||"").trim().toUpperCase(),
+    nro:Math.round(num(r["n doc"])),total:num(r["total"]),cuit:r["cuit cuil dni"]||"",cliente:r["nombre cliente"]||""}));
+  if(!docs.length)throw new Error("La pestaña Ventas Fiscales no tiene comprobantes.");
+  return {docs,desde,hasta,ventas};
+}
+
+async function readArca(file){
+  const isCsv=/\.(csv|txt)$/i.test(file.name);
+  if(isCsv){
+    let text=await file.text();
+    if(text.includes("\uFFFD")){const b=await file.arrayBuffer();text=new TextDecoder("windows-1252").decode(b);}
+    const first=text.split(/\r?\n/).find(l=>l.trim())||"";
+    const FS=(first.match(/;/g)||[]).length>=(first.match(/,/g)||[]).length?";":",";
+    return XLSX.read(text,{type:"string",FS,raw:true});
+  }
+  return XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});
+}
+function parseArca(wb){
+  for(const sn of wb.SheetNames){
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null});
+    const hi=rows.findIndex(r=>{const h=r.map(norm);return h.some(x=>/tipo/.test(x))&&h.some(x=>/(imp|importe) total/.test(x))&&h.some(x=>/(numero|nro) desde|^numero$|^nro$/.test(x));});
+    if(hi<0)continue;
+    const h=rows[hi].map(norm);
+    const col=re=>h.findIndex(x=>re.test(x));
+    const c={fecha:col(/^fecha/),tipo:col(/tipo( de)? (de )?comprobante|^tipo$/),pv:col(/punto de venta|^pto vta|^pv$/),desde:col(/(numero|nro) desde|^numero$|^nro$/),
+      hasta:col(/(numero|nro) hasta/),cae:col(/cod autorizacion|^cae/),rec:col(/denominacion receptor|razon social/),docrec:col(/nro doc receptor/),
+      tc:col(/tipo (de )?cambio/),mon:col(/^moneda/),total:col(/(imp|importe) total/)};
+    if(c.tipo<0)c.tipo=col(/tipo/);
+    const docs=[];let rangos=0;
+    for(const r of rows.slice(hi+1)){
+      const tv=r[c.tipo];if(tv==null||String(tv).trim()==="")continue;
+      let kind,letra;const m=String(tv).match(/^\s*(\d+)/);
+      if(m&&CBTE[+m[1]])[kind,letra]=CBTE[+m[1]];
+      else{kind=kindOf(tv);const l=String(tv).trim().match(/\b([ABCM])\s*$/i);letra=l?l[1].toUpperCase():"";}
+      if(!letra)continue;
+      const d0=Math.round(num(r[c.desde])),d1=c.hasta>=0?Math.round(num(r[c.hasta]))||d0:d0;
+      if(!d0)continue;
+      let tot=Math.abs(num(r[c.total]));
+      const mon=c.mon>=0?norm(r[c.mon]):"";const tc=c.tc>=0?num(r[c.tc]):1;
+      if(mon&&!/^(pes|\$|ars|pesos?)$/.test(mon)&&tc>0)tot*=tc;
+      const sign=kind==="nc"?-1:1;
+      if(d1>d0)rangos++;
+      docs.push({fecha:dt(r[c.fecha]),kind,letra,pv:c.pv>=0?Math.round(num(r[c.pv])):null,nro:d0,hasta:d1,total:sign*tot,cae:c.cae>=0?r[c.cae]:"",rec:c.rec>=0?(r[c.rec]||""):""});
+    }
+    if(docs.length)return {docs,rangos,sheet:sn};
+  }
+  throw new Error("No reconocemos el archivo de ARCA. Tiene que ser la exportación de Mis Comprobantes Emitidos, con columnas Tipo, Número Desde e Imp. Total.");
+}
+
+function reconcile(fu,ar,pv){
+  const aDocs=ar.docs.filter(d=>pv==="*"||d.pv===pv);
+  const fmap=new Map(),dups=[];
+  for(const d of fu.docs){const k=keyOf(d);if(fmap.has(k))dups.push(d);else fmap.set(k,d);}
+  // ARCA: expandir rangos (comprobantes resumen) para matchear número por número
+  const amap=new Map(),aDup=[];
+  for(const d of aDocs){
+    if(d.hasta>d.nro&&d.hasta-d.nro<5000){for(let n=d.nro;n<=d.hasta;n++){const k=`${d.kind}|${d.letra}|${n}`;if(!amap.has(k))amap.set(k,{...d,nro:n,rango:true,total:null});}const k0=keyOf(d);amap.get(k0).total=d.total;amap.get(k0).rangoTot=d.total;}
+    else{const k=keyOf(d);if(amap.has(k))aDup.push(d);else amap.set(k,d);}
+  }
+  const aDates=aDocs.map(d=>d.fecha).filter(Boolean).sort((a,b)=>a-b);
+  const aMin=aDates[0],aMax=aDates[aDates.length-1];
+  const inA=d=>d&&aMin&&d>=new Date(aMin.getFullYear(),aMin.getMonth(),aMin.getDate())&&d<new Date(aMax.getFullYear(),aMax.getMonth(),aMax.getDate()+1);
+  const sameDay=(a,b)=>a&&b&&a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth()&&a.getDate()===b.getDate();
+  const sameMonth=(a,b)=>a&&b&&a.getFullYear()===b.getFullYear()&&a.getMonth()===b.getMonth();
+
+  const ok=[],montoDif=[],fechaDif=[],soloF=[],fueraRango=[];
+  for(const [k,f] of fmap){
+    const a=amap.get(k);
+    if(!a){(inA(f.fecha)?soloF:fueraRango).push(f);continue;}
+    a._m=true;
+    if(a.rango){ok.push({f,a});continue;}
+    if(Math.abs(Math.abs(a.total)-Math.abs(f.total))>TOL)montoDif.push({f,a,d:a.total-f.total});
+    else if(!sameMonth(f.fecha,a.fecha))fechaDif.push({f,a,mes:true});
+    else if(!sameDay(f.fecha,a.fecha))fechaDif.push({f,a,mes:false});
+    else ok.push({f,a});
+  }
+  // rangos: comparar total del rango contra la suma de Fudo
+  const rangoDif=[];
+  for(const d of aDocs.filter(d=>d.hasta>d.nro)){
+    let s=0,n=0;for(let i=d.nro;i<=d.hasta;i++){const f=fmap.get(`${d.kind}|${d.letra}|${i}`);if(f){s+=f.total;n++;}}
+    if(n&&Math.abs(s-d.total)>TOL)rangoDif.push({a:d,s,d:d.total-s});
+  }
+  // solo ARCA
+  const fNums=new Map();for(const f of fmap.values()){const g=f.kind+"|"+f.letra;const r=fNums.get(g)||[Infinity,-Infinity];r[0]=Math.min(r[0],f.nro);r[1]=Math.max(r[1],f.nro);fNums.set(g,r);}
+  const soloAin=[],soloAout=[];
+  for(const d of aDocs){if(d.hasta>d.nro)continue;const a=amap.get(keyOf(d));if(a._m)continue;
+    const r=fNums.get(d.kind+"|"+d.letra);(r&&d.nro>=r[0]&&d.nro<=r[1]?soloAin:soloAout).push(d);}
+  // correlatividad en ARCA
+  const gaps=[];const byG=new Map();
+  for(const d of aDocs){const g=`${d.pv}|${d.kind}|${d.letra}`;if(!byG.has(g))byG.set(g,[]);for(let n=d.nro;n<=d.hasta;n++)byG.get(g).push(n);}
+  for(const [g,ns] of byG){ns.sort((a,b)=>a-b);for(let i=1;i<ns.length;i++){if(ns[i]-ns[i-1]>1&&ns[i]-ns[i-1]<500){const [p,k,l]=g.split("|");gaps.push({pv:p==="null"?null:+p,kind:k,letra:l,de:ns[i-1]+1,a:ns[i]-1});}}}
+
+  const fTot=sum([...fmap.values()],d=>d.total);
+  const aTot=sum(aDocs,d=>d.total);
+  return {aDocs,aMin,aMax,ok,montoDif,fechaDif,soloF,fueraRango,soloAin,soloAout,gaps,dups,aDup,rangoDif,fTot,aTot,
+    fueraTot:sum(fueraRango,d=>d.total),soloFTot:sum(soloF,d=>d.total),montoTot:sum(montoDif,x=>x.d)+sum(rangoDif,x=>x.d),
+    soloATot:sum(soloAin,d=>d.total)+sum(soloAout,d=>d.total),dupTot:sum(dups,d=>d.total)};
+}
+
+function renderArca(){
+  const fu=A_.fudo,ar=A_.arca;if(!fu||!ar)return;
+  const pvs=[...new Set(ar.docs.map(d=>d.pv))].filter(p=>p!=null).sort((a,b)=>a-b);
+  if(A_.pv==null){
+    if(pvs.length<=1)A_.pv="*";
+    else{let best="*",bc=-1;const keys=new Set(fu.docs.map(keyOf));
+      for(const p of pvs){const c=ar.docs.filter(d=>d.pv===p&&keys.has(keyOf(d))).length;if(c>bc){bc=c;best=p;}}A_.pv=best;}
+  }
+  const sel=$("pvSel");
+  sel.innerHTML=`<option value="*">Todos</option>`+pvs.map(p=>`<option value="${p}">${String(p).padStart(4,"0")}</option>`).join("");
+  sel.value=String(A_.pv);$("pvWrap").classList.toggle("hidden",pvs.length<=1);
+
+  const X=reconcile(fu,ar,A_.pv);
+  $("aMeta").textContent=`${nInt(fu.docs.length)} comprobantes en Fudo · ${nInt(X.aDocs.length)} en ARCA (${fd(X.aMin)} al ${fd(X.aMax)})`;
+
+  // ticket
+  let h=`<h2>De Fudo a ARCA</h2><div class="sub">Cómo se llega del total facturado en Fudo al total informado en ARCA</div>`;
+  h+=ln("Comprobantes en Fudo",$$(X.fTot));
+  if(X.dups.length)h+=ln("Números repetidos en Fudo","− "+$$(X.dupTot),"minus");
+  if(X.fueraTot)h+=ln("Emitidos fuera de las fechas del archivo ARCA",(X.fueraTot>0?"− ":"+ ")+$$(Math.abs(X.fueraTot)),"minus");
+  if(X.soloFTot)h+=ln("No encontrados en ARCA",(X.soloFTot>0?"− ":"+ ")+$$(Math.abs(X.soloFTot)),"minus");
+  if(Math.abs(X.montoTot)>TOL)h+=ln("Diferencias de importe",(X.montoTot>0?"+ ":"− ")+$$(Math.abs(X.montoTot)),X.montoTot>0?"plus":"minus");
+  if(X.soloATot)h+=ln("Solo en ARCA",(X.soloATot>0?"+ ":"− ")+$$(Math.abs(X.soloATot)),"plus");
+  h+=ln("Total en ARCA",$$(X.aTot),"tot");
+  const chk=X.fTot-X.dupTot-X.fueraTot-X.soloFTot+X.montoTot+X.soloATot-X.aTot;
+  h+=ln("Control",Math.abs(chk)<=TOL?'<span class="ok">Cierra</span>':`<span class="bad">${$$(chk)} sin explicar</span>`,"chk");
+  h+=`<div class="sep"></div><h3>Cantidad de comprobantes</h3>`;
+  h+=ln("Coinciden",nInt(X.ok.length+X.fechaDif.length));
+  if(X.fechaDif.length)h+=ln("con otra fecha",nInt(X.fechaDif.length),"ind");
+  h+=ln("Importe distinto",nInt(X.montoDif.length));
+  h+=ln("Solo en Fudo",nInt(X.soloF.length));
+  h+=ln("Solo en ARCA",nInt(X.soloAin.length+X.soloAout.length));
+  $("ta1").innerHTML=h;
+
+  const fs=[];const F_=(level,title,amount,detail,o={})=>fs.push(Object.assign({level,title,amount,detail},o));
+  const vInfo=f=>{const v=fu.ventas.get(f.venta);return v?`${fd(v.fecha)} · ${esc(v.medio)}`:"";};
+  if(X.soloF.length)F_("alert","Comprobantes de Fudo que no están en ARCA",X.soloFTot,`${pl(X.soloF.length,"comprobante emitido","comprobantes emitidos")} en Fudo dentro de las fechas del archivo ARCA no aparecen informados. Puede ser un comprobante rechazado o sin CAE, o que pertenezca a otro punto de venta.`,
+    {table:{cols:["Comprobante","Emitido","Venta","Total"],rows:X.soloF.map(f=>[docName(f),fdt(f.fecha),f.venta,$$(f.total)]),num:[3]},client:`Hay ${pl(X.soloF.length,"comprobante","comprobantes")} por ${$$(X.soloFTot)} emitidos en Fudo que no figuran en ARCA.`});
+  if(X.montoDif.length||X.rangoDif.length)F_("alert","Comprobantes con importe distinto",X.montoTot,`${pl(X.montoDif.length+X.rangoDif.length,"comprobante tiene","comprobantes tienen")} un total distinto en Fudo y en ARCA.`,
+    {table:{cols:["Comprobante","Fudo","ARCA","Diferencia"],rows:[...X.montoDif.map(x=>[docName(x.f),$$(x.f.total),$$(x.a.total),$$(x.d)]),...X.rangoDif.map(x=>[docName(x.a)+" a "+x.a.hasta,$$(x.s),$$(x.a.total),$$(x.d)])],num:[1,2,3]},client:`Hay comprobantes cuyo importe en ARCA difiere del registrado en Fudo, por ${$$(X.montoTot)} en total.`});
+  if(X.soloAin.length)F_("alert","Comprobantes en ARCA que Fudo no tiene",sum(X.soloAin,d=>d.total),`${pl(X.soloAin.length,"comprobante","comprobantes")} de ARCA caen dentro de la numeración de Fudo pero no están en este reporte. Suele pasar con facturas de ventas de otro período (por ejemplo, del mes anterior facturadas este mes) o emitidas desde otro sistema con el mismo punto de venta.`,
+    {table:{cols:["Comprobante","Fecha","Receptor","Total"],rows:X.soloAin.map(d=>[docName(d),fd(d.fecha),esc(d.rec),$$(d.total)]),num:[3]},client:`En ARCA hay ${pl(X.soloAin.length,"comprobante","comprobantes")} por ${$$(sum(X.soloAin,d=>d.total))} que no corresponden a ventas de este reporte de Fudo (por ejemplo, ventas de otro mes facturadas en este).`});
+  if(X.soloAout.length)F_("warn","Comprobantes de ARCA fuera de la numeración del reporte",sum(X.soloAout,d=>d.total),`${pl(X.soloAout.length,"comprobante de ARCA tiene número","comprobantes de ARCA tienen números")} fuera del rango que cubre el reporte de Fudo. Probablemente corresponden a ventas de otro período: exportá Fudo con un rango de fechas más amplio para cruzarlos.`,
+    {table:{cols:["Comprobante","Fecha","Receptor","Total"],rows:X.soloAout.map(d=>[docName(d),fd(d.fecha),esc(d.rec),$$(d.total)]),num:[3]},client:`En ARCA hay ${pl(X.soloAout.length,"comprobante","comprobantes")} por ${$$(sum(X.soloAout,d=>d.total))} que corresponden a ventas de otro período (por ejemplo, del mes anterior facturadas en este).`});
+  if(X.fueraRango.length)F_("warn","Comprobantes de Fudo emitidos fuera de las fechas del archivo ARCA",X.fueraTot,`${pl(X.fueraRango.length,"comprobante","comprobantes")} de ventas de este período se emitieron en fechas que el archivo de ARCA no cubre (por ejemplo, el primer día del mes siguiente). No es un error: ARCA los toma en el mes de emisión.`,
+    {table:{cols:["Comprobante","Emitido","Venta","Total"],rows:X.fueraRango.map(f=>[docName(f),fdt(f.fecha),f.venta,$$(f.total)]),num:[3]},client:`${pl(X.fueraRango.length,"comprobante","comprobantes")} por ${$$(X.fueraTot)} corresponden a ventas de este período pero se emitieron en otro mes, por eso ARCA los muestra en ese mes.`});
+  const fm=X.fechaDif.filter(x=>x.mes);
+  if(fm.length)F_("warn","Comprobantes con fecha de otro mes en ARCA",sum(fm,x=>x.a.total),`${pl(fm.length,"comprobante coincide","comprobantes coinciden")} en número e importe, pero ARCA los registra en un mes distinto al de Fudo. Eso mueve el importe entre períodos del Libro IVA.`,
+    {table:{cols:["Comprobante","Fecha Fudo","Fecha ARCA","Total"],rows:fm.map(x=>[docName(x.f),fd(x.f.fecha),fd(x.a.fecha),$$(x.a.total)]),num:[3]},client:`${pl(fm.length,"comprobante figura","comprobantes figuran")} en ARCA con fecha de otro mes, lo que corre ${$$(sum(fm,x=>x.a.total))} entre períodos.`});
+  const fdd=X.fechaDif.filter(x=>!x.mes);
+  if(fdd.length)F_("info","Comprobantes con otra fecha dentro del mismo mes",null,`${pl(fdd.length,"comprobante tiene","comprobantes tienen")} fecha distinta en ARCA, pero dentro del mismo mes. No cambia los totales mensuales.`,
+    {table:{cols:["Comprobante","Fecha Fudo","Fecha ARCA","Total"],rows:fdd.map(x=>[docName(x.f),fdt(x.f.fecha),fd(x.a.fecha),$$(x.a.total)]),num:[3]}});
+  if(X.dups.length)F_("alert","Números de comprobante repetidos en Fudo",X.dupTot,`${pl(X.dups.length,"número aparece","números aparecen")} más de una vez en Ventas Fiscales.`,
+    {table:{cols:["Comprobante","Emitido","Venta","Total"],rows:X.dups.map(f=>[docName(f),fdt(f.fecha),f.venta,$$(f.total)]),num:[3]}});
+  if(X.aDup.length)F_("warn","Números repetidos en ARCA",null,`${pl(X.aDup.length,"comprobante aparece","comprobantes aparecen")} dos veces en el archivo de ARCA. Revisá si se eligió el punto de venta correcto.`);
+  if(X.gaps.length){const n=sum(X.gaps,g=>g.a-g.de+1);
+    F_("warn","Saltos de numeración en ARCA",null,`Faltan ${pl(n,"número","números")} en la correlatividad de ARCA. Pueden ser comprobantes rechazados o emitidos en otro punto de venta.`,
+    {table:{cols:["Punto de venta","Tipo","Desde","Hasta"],rows:X.gaps.slice(0,200).map(g=>[g.pv!=null?String(g.pv).padStart(4,"0"):"",`${KIND[g.kind]} ${g.letra}`,g.de,g.a]),num:[2,3]}});}
+  if(!X.soloF.length&&!X.montoDif.length&&!X.rangoDif.length)F_("ok","Todo lo que emitió Fudo está en ARCA con el mismo importe",null,`${pl(X.ok.length+X.fechaDif.length,"comprobante coincide","comprobantes coinciden")} en número e importe.`);
+  else F_("ok","Comprobantes que coinciden",sum(X.ok,x=>x.a.total||x.f.total)+sum(X.fechaDif,x=>x.a.total),`${pl(X.ok.length+X.fechaDif.length,"comprobante coincide","comprobantes coinciden")} en número e importe.`);
+  const order={alert:0,warn:1,info:2,ok:3};fs.sort((a,b)=>order[a.level]-order[b.level]||Math.abs(b.amount||0)-Math.abs(a.amount||0));
+  $("findsA").innerHTML=findsHTML(fs);
+
+  let txt=`Hola, revisamos los comprobantes de Fudo contra lo informado en ARCA (${fd(X.aMin)} al ${fd(X.aMax)}).\n\n`;
+  txt+=`En Fudo hay ${$$(X.fTot)} en comprobantes y en ARCA ${$$(X.aTot)}.`;
+  if(Math.abs(X.fTot-X.aTot)<=TOL)txt+=` Los totales coinciden.`;
+  const cl=fs.filter(f=>f.client);
+  if(cl.length){txt+=`\n\nLa diferencia se explica así:\n`;for(const f of cl)txt+=`• ${f.client}\n`;}
+  txt+=`\nCualquier duda lo vemos juntos.`;
+  $("clientTxtA").value=txt;
+  $("outA").classList.remove("hidden");
+}
+
+function errA(m){const e=$("errA");if(m){e.textContent=m;e.classList.remove("hidden");}else e.classList.add("hidden");}
+function setFudo(wb,name){
+  try{A_.fudo=parseFudoFiscal(wb);A_.pv=null;$("fInfo").innerHTML=`<span class="fn">${esc(name)}</span><br>${pl(A_.fudo.docs.length,"comprobante","comprobantes")}`;$("dropF").classList.add("done");errA();renderArca();}
+  catch(e){errA(e.message);}
+}
+window.__onFudoWB=()=>{if(window.__WB&&!A_.fudo)setFudo(window.__WB.wb,window.__WB.name);};
+async function loadF(file){
+  if(!/\.(xls|xlsx)$/i.test(file.name)){errA("El archivo de Fudo tiene que ser .xls o .xlsx.");return;}
+  try{const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});setFudo(wb,file.name);}catch(e){errA(e.message||"No pudimos leer el archivo de Fudo.");}
+}
+async function loadA(file){
+  try{const wb=await readArca(file);A_.arca=parseArca(wb);A_.pv=null;
+    $("aInfo").innerHTML=`<span class="fn">${esc(file.name)}</span><br>${pl(A_.arca.docs.length,"comprobante","comprobantes")}`;$("dropA").classList.add("done");errA();renderArca();}
+  catch(e){console.error(e);errA(e.message||"No pudimos leer el archivo de ARCA.");}
+}
+function wireDrop(dz,input,fn){
+  input.addEventListener("change",e=>{if(e.target.files[0])fn(e.target.files[0]);input.value="";});
+  dz.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();input.click();}});
+  ["dragenter","dragover"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add("over");}));
+  ["dragleave","drop"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove("over");}));
+  dz.addEventListener("drop",e=>{const f=e.dataTransfer.files[0];if(f)fn(f);});
+}
+wireDrop($("dropF"),$("fileF"),loadF);
+wireDrop($("dropA"),$("fileA"),loadA);
+$("pvSel").addEventListener("change",e=>{A_.pv=e.target.value==="*"?"*":+e.target.value;renderArca();});
+$("copyBtnA").addEventListener("click",async()=>{const ta=$("clientTxtA");
+  try{await navigator.clipboard.writeText(ta.value);$("copyMsgA").textContent="Copiado";}
+  catch(_){ta.select();try{document.execCommand("copy");$("copyMsgA").textContent="Copiado";}catch(__){$("copyMsgA").textContent="Seleccioná el texto y copialo con Ctrl+C";}}
+  setTimeout(()=>$("copyMsgA").textContent="",2500);});
+
+/* pestañas */
+function showTab(name){
+  for(const t of ["ventas","arca"]){$("tab-"+t).classList.toggle("hidden",t!==name);$("tb-"+t).setAttribute("aria-selected",String(t===name));}
+  if(name==="arca"&&window.__onFudoWB)window.__onFudoWB();
+}
+$("tb-ventas").addEventListener("click",()=>{location.hash="ventas";showTab("ventas");});
+$("tb-arca").addEventListener("click",()=>{location.hash="arca";showTab("arca");});
+window.addEventListener("hashchange",()=>showTab(location.hash==="#arca"?"arca":"ventas"));
+showTab(location.hash==="#arca"?"arca":"ventas");
+
+})();
+</script>
+</body>
+</html>
