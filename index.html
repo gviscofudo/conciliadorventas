@@ -356,7 +356,8 @@ function analyze(wb){
   const pagos=rowsOf(P).map(r=>({id:num(r["id venta"]),fecha:dt(r["fecha pago"]),medio:(r["medio de pago"]||"Sin medio").toString().trim(),monto:num(r["monto"]),canc:yes(r["cancelado"])}));
   const envios=rowsOf(E).map(r=>({id:num(r["id venta"]),valor:num(r["valor"]),canc:yes(r["cancelado"])}));
   const props=rowsOf(T).map(r=>({id:num(r["id venta"]),valor:num(r["valor"]),canc:yes(r["cancelada"])}));
-  const fisc=rowsOf(F).map(r=>({id:num(r["id venta"]),creado:dt(r["creacion"]),tipo:(r["tipo doc"]||"").toString(),letra:r["letra doc"]||"",nro:r["n doc"]||"",total:num(r["total"])}));
+  const fisc=rowsOf(F).map(r=>({id:num(r["id venta"]),creado:dt(r["creacion"]),tipo:(r["tipo doc"]||"").toString(),letra:r["letra doc"]||"",nro:r["n doc"]||"",total:num(r["total"]),neto:num(r["total sin impuestos"]),
+    iva:Object.fromEntries(Object.keys(r).filter(k=>/^iva \d+( \d+)?$/.test(k)).map(k=>[k.slice(4).replace(" ",","),num(r[k])]))}));
 
   const has={adic:!!A,mods:!!AM&&mods.length>0,desc:!!D,pagos:!!P,envio:!!E,prop:!!T,fisc:!!F,mi:!!MI};
   const onClosed=x=>byId.has(x.id);
@@ -490,6 +491,21 @@ function analyze(wb){
     const nc=fisc.filter(f=>/credito/i.test(norm(f.tipo)));
     const huerf=fisc.filter(f=>!byId.has(f.id));
     R.fiscal={noFisTot,noFis,anuladasTot:sum(anuladas,v=>v.total),anuladas,parcialTot:sum(parciales,x=>x.v.total-x.f),parciales,docsTot,fueraTot,fuera,nc,huerf};
+    // Desglose por alícuota de IVA (por venta, neteando notas de crédito)
+    const hasRates=docsVentas.some(f=>Object.keys(f.iva).length);
+    if(hasRates){
+      const pv=new Map();
+      for(const f of docsVentas){let o=pv.get(f.id);if(!o){o={tot:0,neto:0,iva:{}};pv.set(f.id,o);}o.tot+=f.total;o.neto+=f.neto;for(const k in f.iva)o.iva[k]=(o.iva[k]||0)+f.iva[k];}
+      const g=new Map();
+      for(const o of pv.values()){
+        if(Math.abs(o.tot)<=TOL)continue;
+        const rs=Object.keys(o.iva).filter(k=>Math.abs(o.iva[k])>TOL).sort((a,b)=>num(a)-num(b));
+        const key=rs.join("+")||"0";
+        let x=g.get(key);if(!x){x={rates:rs,n:0,tot:0,neto:0,iva:{}};g.set(key,x);}
+        x.n++;x.tot+=o.tot;x.neto+=o.neto;for(const k of rs)x.iva[k]=(x.iva[k]||0)+o.iva[k];
+      }
+      R.fiscal.alic=[...g.values()].sort((a,b)=>b.tot-a.tot);
+    }
 
     const byMed=groupSum(noFis,v=>v.medio||"Sin medio",v=>v.total);
     R.comps.push({k:"nofis",label:"Ventas no facturadas",value:-noFisTot});
@@ -572,6 +588,15 @@ function render(R,fileName){
     if(F.fueraTot){t+=ln("Emitidos con fecha de otro mes","− "+$$(F.fueraTot),"minus");
       t+=ln("Facturado con fecha del período",$$(F.docsTot-F.fueraTot),"tot");
       t+=`<p class="sub" style="margin-top:10px">El Libro IVA del mes además suma facturas emitidas en este período por ventas del mes anterior, que no están en este archivo.</p>`;}
+    if(F.alic&&F.alic.length){
+      t+=`<div class="sep"></div><h3>Ventas facturadas por alícuota de IVA</h3>`;
+      for(const a of F.alic){
+        const name=a.rates.length?"IVA "+a.rates.map(r=>r+" %").join(" y "):"Sin IVA discriminado";
+        t+=ln(`${esc(name)} · ${pl(a.n,"venta","ventas")}`,$$(a.tot));
+        if(a.rates.length){t+=ln("Neto gravado",$$(a.neto),"ind");for(const r of a.rates)t+=ln(`IVA ${r} %`,$$(a.iva[r]),"ind");}
+      }
+      if(F.alic.length===1&&F.alic[0].rates.length===1)t+=`<p class="sub" style="margin-top:10px">Todas las ventas facturadas del período tienen IVA ${F.alic[0].rates[0]} %.</p>`;
+    }
     $("t2").innerHTML=t;$("t2").classList.remove("hidden");
   }else $("t2").classList.add("hidden");
 
